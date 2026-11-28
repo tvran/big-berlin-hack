@@ -123,6 +123,29 @@ def _cite(pages: list[Page], marker: str) -> Source | None:
     return None
 
 
+def demo_checklist(pages: list[Page]) -> list[ChecklistItem]:
+    """The 4 hand-checked demo items (register, landlord, appointment, bring), each citing a
+    real page with that page's own as_of. Used as the stub checklist and to fill gaps in Gemini's."""
+    reg = _cite(pages, "/dienstleistung/120686")
+    law = _cite(pages, "/bmg/__17")
+    appt = _cite(pages, "/terminvereinbarung")
+    items = [
+        ChecklistItem(id="register", title="Register your new address (Anmeldung)",
+                      detail="Required within 14 days of moving in.", due_label="within 14 days",
+                      sources=[s for s in (reg, law) if s]),
+        ChecklistItem(id="landlord", title="Ask your landlord for the move-in confirmation",
+                      detail="The Wohnungsgeberbestätigung is required for the registration.",
+                      due_label="now", sources=[s for s in (reg,) if s]),
+        ChecklistItem(id="appointment", title="Book a Bürgeramt appointment (or call 115)",
+                      detail="Appointments go fast; book as early as possible.", due_label="now",
+                      sources=[s for s in (appt,) if s]),
+        ChecklistItem(id="bring", title="Bring passport/ID, the form and the landlord confirmation",
+                      detail="Every person moving in must be registered.", due_label="on the day",
+                      sources=[s for s in (reg,) if s]),
+    ]
+    return items
+
+
 def write_checklist(situation: Situation, pages: list[Page],
                     question: str | None = None) -> tuple[str, list[ChecklistItem]]:
     """Return (summary, checklist). Each item must cite at least one of the given pages.
@@ -235,23 +258,7 @@ def write_checklist(situation: Situation, pages: list[Page],
 
     if situation.service != "anmeldung":
         return _generic_checklist(situation, pages)
-    reg = _cite(pages, "/dienstleistung/120686")
-    law = _cite(pages, "/bmg/__17")
-    appt = _cite(pages, "/terminvereinbarung")
-    items = [
-        ChecklistItem(id="register", title="Register your new address (Anmeldung)",
-                      detail="Required within 14 days of moving in.", due_label="within 14 days",
-                      sources=[s for s in (reg, law) if s]),
-        ChecklistItem(id="landlord", title="Ask your landlord for the move-in confirmation",
-                      detail="The Wohnungsgeberbestätigung is required for the registration.",
-                      due_label="now", sources=[s for s in (reg,) if s]),
-        ChecklistItem(id="appointment", title="Book a Bürgeramt appointment (or call 115)",
-                      detail="Appointments go fast; book as early as possible.", due_label="now",
-                      sources=[s for s in (appt,) if s]),
-        ChecklistItem(id="bring", title="Bring passport/ID, the form and the landlord confirmation",
-                      detail="Every person moving in must be registered.", due_label="on the day",
-                      sources=[s for s in (reg,) if s]),
-    ]
+    items = demo_checklist(pages)
     origin = f" from {situation.from_city}" if situation.from_city else ""
     summary = (f"You moved{origin} to {situation.to_city or 'Berlin'}. You must register your new address "
                "within 14 days. Here is what to do, with the official source for each step.")
