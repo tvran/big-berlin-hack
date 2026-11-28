@@ -1,4 +1,5 @@
 # Status
+- (now) #116 agent.ask handles multi-city and multi-service queries dynamically with local data and Tavily, choosing form_id appropriately.
 - (now) #110 Situation model and gemini.understand stub updated to support kindergeld and wohngeld, and extract cities correctly.
 - (now) #104 Structured error log for 5xx and exceptions (with X-Request-ID and fallback warnings) is implemented for QA.
 
