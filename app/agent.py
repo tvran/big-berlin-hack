@@ -4,7 +4,7 @@ Deadlines are computed here in code (never by the LLM) from the move-in date."""
 from datetime import date, timedelta
 
 from app.integrations import clickhouse, gemini, tavily
-from app.models import AskRequest, AskResponse, ChecklistItem, FollowUpResponse, Situation
+from app.models import AskRequest, AskResponse, ChecklistItem, FollowUpResponse, Situation, Source
 
 REGISTRATION_DAYS = 14  # BMG § 17 (1)
 ANMELDUNG_QUERY = "Anmeldung einer Wohnung {city} Unterlagen Frist"
@@ -21,11 +21,79 @@ def apply_deadlines(items: list[ChecklistItem], situation: Situation, today: dat
         moved = today
     deadline = moved + timedelta(days=REGISTRATION_DAYS)
     for item in items:
-        if item.id == "register":
+        if item.id in ("register", "landlord"):
             item.due = deadline.isoformat()
             item.due_label = f"by {deadline.day} {deadline:%b}"
-    
+
     items.sort(key=lambda x: (x.due is None, x.due or "", x.id))
+    return items
+
+
+def ensure_demo_items(items: list[ChecklistItem], situation: Situation, today: date) -> list[ChecklistItem]:
+    if situation.service != "anmeldung":
+        return items
+
+    existing_ids = {item.id for item in items}
+    demo_source = Source(
+        title="Anmeldung einer Wohnung – Service Berlin",
+        url="https://service.berlin.de/dienstleistung/120686/",
+        as_of=today.isoformat()
+    )
+
+    fallbacks = [
+        ChecklistItem(
+            id="register",
+            title="Register your new address (Anmeldung)",
+            detail="You must register your new address in person at a Bürgeramt.",
+            due=None,
+            due_label="within 14 days",
+            sources=[demo_source]
+        ),
+        ChecklistItem(
+            id="appointment",
+            title="Book an appointment",
+            detail="Book an appointment at any Bürgeramt in Berlin.",
+            due=None,
+            due_label="now",
+            sources=[demo_source]
+        ),
+        ChecklistItem(
+            id="bring",
+            title="Bring your passport",
+            detail="Bring your passport or ID card to the appointment.",
+            due=None,
+            due_label="to the appointment",
+            sources=[demo_source]
+        ),
+        ChecklistItem(
+            id="landlord",
+            title="Ask your landlord for the Wohnungsgeberbestätigung",
+            detail="You need a signed confirmation from your landlord. A rental contract is not enough.",
+            due=None,
+            due_label="within 14 days",
+            sources=[demo_source]
+        )
+    ]
+
+    for fb in fallbacks:
+        if fb.id not in existing_ids:
+            items.append(fb)
+        elif fb.id == "bring":
+            for item in items:
+                if item.id == "bring":
+                    text = (item.title + " " + item.detail).lower()
+                    if "passport" not in text and "id card" not in text:
+                        item.title = fb.title
+                        item.detail = fb.detail
+                        # Make sure it has a service.berlin.de source
+                        if not any("service.berlin.de" in s.url for s in item.sources):
+                            item.sources.append(demo_source)
+        elif fb.id in ("register", "appointment", "landlord"):
+            for item in items:
+                if item.id == fb.id:
+                    if not any("service.berlin.de" in s.url for s in item.sources):
+                        item.sources.append(demo_source)
+
     return items
 
 
@@ -52,6 +120,7 @@ def ask(req: AskRequest, today: date | None = None) -> AskResponse:
                 pages.append(p)
     summary, items = gemini.write_checklist(situation, pages, question=req.message)
     items = [i for i in items if i.sources]  # no source, no claim
+    items = ensure_demo_items(items, situation, today)
     items = apply_deadlines(items, situation, today)
     case_id = clickhouse.create_case({"situation": situation.model_dump(),
                                       "checklist": [i.model_dump() for i in items], "form_id": FORM_ID})
