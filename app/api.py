@@ -136,6 +136,7 @@ def verify_check(body: VerifyCheck) -> VerifyCheckResponse:
     case_id = clickhouse.find_by_verify_request(body.request_id)
     if case_id is None:
         return VerifyCheckResponse(verified=False)
+    clickhouse.update_case(case_id, phone_verified=True)
     return VerifyCheckResponse(verified=True, token=auth.issue(case_id))
 
 

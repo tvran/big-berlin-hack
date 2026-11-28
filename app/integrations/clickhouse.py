@@ -225,7 +225,7 @@ def get_funnel_metrics(client: httpx.Client | None = None) -> dict[str, int]:
         SELECT
             count() as total_cases,
             countIf(JSONExtractRaw(data, 'form') != '{}') as forms_started,
-            countIf(JSONExtractRaw(data, 'phone') != 'null') as verified_users
+            countIf(JSONExtractRaw(data, 'phone_verified') = 'true') as verified_users
         FROM cases FINAL
         """
         rows = _select_rows(sql, {}, client)
@@ -240,5 +240,5 @@ def get_funnel_metrics(client: httpx.Client | None = None) -> dict[str, int]:
     with _lock:
         total = len(_cases)
         forms = sum(1 for c in _cases.values() if c.get("form"))
-        verified = sum(1 for c in _cases.values() if c.get("phone") is not None)
+        verified = sum(1 for c in _cases.values() if c.get("phone_verified"))
         return {"total_cases": total, "forms_started": forms, "verified_users": verified}
