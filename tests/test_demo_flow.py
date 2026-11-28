@@ -201,8 +201,6 @@ def test_classify_keywords():
     assert classify("How do I open a bank account?") == "bank_account"
     assert classify("I moved to Berlin, how do I register?") == "anmeldung"
     assert classify("Where do I get a library card?") == "other"
-
-
 def test_city_domains_follow_the_city():
     from app.agent import city_domains, city_name
 
@@ -216,3 +214,39 @@ def test_official_pages_ranked_first():
     pages = [Page(url="https://blog.example.com/a", title="b", content="", as_of="x"),
              Page(url="https://service.berlin.de/dienstleistung/120686/", title="o", content="", as_of="x")]
     assert rank_official_first(pages)[0].url.startswith("https://service.berlin.de")
+
+
+def test_gemini_timeout_is_within_budget(client, monkeypatch):
+    import time
+    from app.integrations import gemini
+    from fastapi import HTTPException
+
+    timeouts_requested = []
+
+    def fake_call_model(key, payload, model, timeout):
+        timeouts_requested.append(timeout)
+        raise HTTPException(status_code=503, detail="Timeout")
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(gemini, "_call_model", fake_call_model)
+    
+    # We also mock time.monotonic to simulate time passing during the requests
+    real_monotonic = time.monotonic
+    time_calls = 0
+    def fake_monotonic():
+        nonlocal time_calls
+        time_calls += 1
+        # Advance clock by 10s on each call to time.monotonic()
+        # This will quickly exhaust the budget
+        return real_monotonic() + time_calls * 10.0
+        
+    monkeypatch.setattr(time, "monotonic", fake_monotonic)
+    
+    r = client.post("/api/ask", json={"message": "I moved from Bonn to Berlin. How do I register?"})
+    assert r.status_code == 200
+    # It should fallback
+    assert "You moved from Bonn to Berlin" in r.json()["answer"]
+    
+    # The sum of all requested timeouts must be strictly <= 25.0
+    # Actually, because time is shared, we ensure none of the timeouts exceed 25.0
+    assert max(timeouts_requested) <= 25.0

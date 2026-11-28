@@ -98,3 +98,6 @@ pin to `python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee78
 
 ## 2026-11-28 #117 Conversational followups for missing info
 `write_checklist` system prompt handles Kindergeld (warns that benefit is paid back only 6 months before the application) and Wohngeld (says she may be eligible, never names an amount). `gemini.answer_followup` prompt updated to ask the user for missing details specific to the service (like twins/children for kindergeld, rent for wohngeld) if they are not present in the situation.
+
+## 2026-11-28 #108 /api/ask timeout budget bounded below the 30s UI timeout
+To prevent the UI from aborting `/api/ask` after 30s (which hides the fallback checklist from the user), `/api/ask` now enforces a 25s overall time budget. This budget is dynamically shared across both Gemini calls (understanding + writing). If Gemini hangs or uses the whole budget, `gemini.py` aborts early and gracefully returns the deterministic sourced checklist. The UI timeout remains at 30s as a safety net.

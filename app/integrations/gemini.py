@@ -26,17 +26,27 @@ def mode() -> str:
     return key_mode(IMPLEMENTED, "GEMINI_API_KEY")
 
 
-def _call_gemini(key: str, payload: dict) -> dict:
-    """Main model with a generous timeout, then one retry on a faster model. Raises HTTPException(503)."""
+def _call_gemini(key: str, payload: dict, budget: float = 25.0) -> dict:
+    """Main model then one retry on a faster model, within the given budget. Raises HTTPException(503)."""
+    import time
+    start = time.monotonic()
     last: HTTPException | None = None
-    for model, timeout in ATTEMPTS:
+    
+    attempts = [
+        (MODEL, budget * 0.6),
+        (FALLBACK_MODEL, budget)
+    ]
+    for model, max_t in attempts:
+        rem = budget - (time.monotonic() - start)
+        if rem <= 0.5:
+            break
         try:
-            return _call_model(key, payload, model, max(timeout, TIMEOUT_S))
+            return _call_model(key, payload, model, min(rem, max_t))
         except HTTPException as e:
             last = e
             if e.status_code < 500:
                 raise
-    raise last
+    raise last or HTTPException(status_code=503, detail="Gemini API timeout")
 
 
 def _call_model(key: str, payload: dict, model: str, timeout: float) -> dict:
@@ -59,7 +69,7 @@ def _call_model(key: str, payload: dict, model: str, timeout: float) -> dict:
         raise HTTPException(status_code=503, detail=f"Gemini API returned unexpected structure: {e}") from e
 
 
-def understand(message: str) -> Situation:
+def understand(message: str, timeout: float = 25.0) -> Situation:
     """Turn free text (any language) into a Situation."""
     key = require("GEMINI_API_KEY", "Gemini", IMPLEMENTED)
     if IMPLEMENTED and key:
@@ -97,7 +107,7 @@ def understand(message: str) -> Situation:
             }
         }
         try:
-            return Situation(**_call_gemini(key, payload))
+            return Situation(**_call_gemini(key, payload, budget=timeout))
         except HTTPException as e:
             from app.log import log_structured
             log_structured("warn", 200, f"fallback to regex parser: {e.detail}", "gemini")
@@ -137,7 +147,7 @@ def _cite(pages: list[Page], marker: str) -> Source | None:
 
 
 def write_checklist(situation: Situation, pages: list[Page],
-                    question: str | None = None) -> tuple[str, list[ChecklistItem]]:
+                    question: str | None = None, timeout: float = 25.0) -> tuple[str, list[ChecklistItem]]:
     """Return (summary, checklist). Each item must cite at least one of the given pages.
     Deadlines are NOT computed here: the agent fills `due` deterministically afterwards."""
     key = require("GEMINI_API_KEY", "Gemini", IMPLEMENTED)
@@ -221,7 +231,7 @@ def write_checklist(situation: Situation, pages: list[Page],
         }
         
         try:
-            data = _call_gemini(key, payload)
+            data = _call_gemini(key, payload, budget=timeout)
         except HTTPException as e:
             from app.log import log_structured
             log_structured("warn", 200, f"fallback to deterministic checklist: {e.detail}", "gemini")
@@ -292,7 +302,7 @@ def _generic_checklist(situation: Situation, pages: list[Page]) -> tuple[str, li
     return (f"Here is what official sources say about: {goal}. Each step links to its source."), items
 
 
-def answer_followup(situation: Situation, message: str, pages: list[Page]) -> tuple[str, list[Source]]:
+def answer_followup(situation: Situation, message: str, pages: list[Page], timeout: float = 25.0) -> tuple[str, list[Source]]:
     """Answer a follow-up question based on the official pages."""
     key = require("GEMINI_API_KEY", "Gemini", IMPLEMENTED)
     if IMPLEMENTED and key:
@@ -347,7 +357,7 @@ def answer_followup(situation: Situation, message: str, pages: list[Page]) -> tu
             }
         }
         
-        data = _call_gemini(key, payload)
+        data = _call_gemini(key, payload, budget=timeout)
         
         by_url = {p.url: Source(title=p.title, url=p.url, as_of=p.as_of) for p in pages}
         sources = []
