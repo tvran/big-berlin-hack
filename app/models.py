@@ -161,3 +161,9 @@ class VoiceTTSRequest(BaseModel):
 
 class VoiceSTTResponse(BaseModel):
     text: str
+
+
+class FunnelMetrics(BaseModel):
+    total_cases: int
+    forms_started: int
+    verified_users: int

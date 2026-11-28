@@ -217,3 +217,28 @@ def update_reminder_status(case_id: str, reminder_index: int, status: str) -> No
         if case and 0 <= reminder_index < len(case.get("reminders", [])):
             case["reminders"][reminder_index]["status"] = status
             case["updated_at"] = _now()
+
+
+def get_funnel_metrics(client: httpx.Client | None = None) -> dict[str, int]:
+    if _live():
+        sql = """
+        SELECT
+            count() as total_cases,
+            countIf(JSONExtractRaw(data, 'form') != '{}') as forms_started,
+            countIf(JSONExtractRaw(data, 'phone') != 'null') as verified_users
+        FROM cases FINAL
+        """
+        rows = _select_rows(sql, {}, client)
+        if not rows:
+            return {"total_cases": 0, "forms_started": 0, "verified_users": 0}
+        row = rows[0]
+        return {
+            "total_cases": int(row["total_cases"]),
+            "forms_started": int(row["forms_started"]),
+            "verified_users": int(row["verified_users"]),
+        }
+    with _lock:
+        total = len(_cases)
+        forms = sum(1 for c in _cases.values() if c.get("form"))
+        verified = sum(1 for c in _cases.values() if c.get("phone") is not None)
+        return {"total_cases": total, "forms_started": forms, "verified_users": verified}

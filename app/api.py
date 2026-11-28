@@ -19,6 +19,7 @@ from app.models import (
     FormPreview,
     FormSchema,
     FormSubmit,
+    FunnelMetrics,
     NextStep,
     Situation,
     Source,
@@ -54,6 +55,12 @@ def health() -> dict:
         "integrations": {**agent.integration_modes(), "vonage": vonage.mode()},
         "config": config.readiness(),
     }
+
+
+@router.get("/metrics/funnel", response_model=FunnelMetrics)
+def funnel_metrics() -> FunnelMetrics:
+    metrics = clickhouse.get_funnel_metrics()
+    return FunnelMetrics(**metrics)
 
 
 @router.post("/ask", response_model=AskResponse)
