@@ -302,7 +302,9 @@ def _generic_checklist(situation: Situation, pages: list[Page]) -> tuple[str, li
     return (f"Here is what official sources say about: {goal}. Each step links to its source."), items
 
 
-def answer_followup(situation: Situation, message: str, pages: list[Page], timeout: float = 25.0) -> tuple[str, list[Source]]:
+def answer_followup(
+    situation: Situation, message: str, pages: list[Page], timeout: float = 25.0
+) -> tuple[str, list[Source]]:
     """Answer a follow-up question based on the official pages."""
     key = require("GEMINI_API_KEY", "Gemini", IMPLEMENTED)
     if IMPLEMENTED and key:

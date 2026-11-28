@@ -218,8 +218,10 @@ def test_official_pages_ranked_first():
 
 def test_gemini_timeout_is_within_budget(client, monkeypatch):
     import time
-    from app.integrations import gemini
+
     from fastapi import HTTPException
+
+    from app.integrations import gemini
 
     timeouts_requested = []
 
