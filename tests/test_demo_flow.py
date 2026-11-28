@@ -48,6 +48,22 @@ def test_ask_returns_sourced_checklist_with_deadline(client):
     assert register["due"] == "2026-12-04"  # 20 Nov + 14 days
 
 
+def test_ask_bank_account_returns_register_first_and_no_form(client):
+    r = client.post("/api/ask", json={"message": "I moved from Uzbekistan to Berlin. How do I open a bank account?"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["situation"]["service"] == "bank_account"
+    assert body["situation"]["from_country"] == "Uzbekistan" or body["situation"]["from_city"] == "Uzbekistan"
+    assert body["form_id"] is None
+    assert body["checklist"][0]["id"] == "register_first"
+
+def test_ask_unsupported_service_returns_general_info(client):
+    r = client.post("/api/ask", json={"message": "I need to learn how to bake a cake in Berlin."})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["situation"]["service"] == "other"
+    assert body["form_id"] is None
+
 def test_deadline_defaults_to_today():
     resp = agent.ask(AskRequest(message="I moved to Berlin"), today=date(2026, 11, 28))
     register = next(i for i in resp.checklist if i.id == "register")

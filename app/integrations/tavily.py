@@ -18,7 +18,10 @@ log = logging.getLogger(__name__)
 
 IMPLEMENTED = True
 SEARCH_URL = "https://api.tavily.com/search"
-OFFICIAL_DOMAINS = ["service.berlin.de", "berlin.de", "gesetze-im-internet.de", "bundesportal.de"]
+OFFICIAL_DOMAINS = [
+    "service.berlin.de", "berlin.de", "gesetze-im-internet.de", 
+    "bundesportal.de", "verbraucherzentrale.de", "bafin.de"
+]
 
 # Live results only, keyed by (query, max_results, day) so as_of never goes stale and the stub
 # is never cached (setting the key later takes effect on the next call).

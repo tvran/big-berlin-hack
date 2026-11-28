@@ -1,4 +1,5 @@
 # Status
+- (now) #103 Questions outside Anmeldung (like opening a bank account) correctly identify the service, return relevant information, and for bank accounts, inject a sourced "Register your address first" step.
 - (now) #104 Structured error log for 5xx and exceptions (with X-Request-ID and fallback warnings) is implemented for QA.
 
 One line per merged PR: what now works end to end. Newest on top.

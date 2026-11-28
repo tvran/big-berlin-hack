@@ -22,8 +22,9 @@ class ChecklistItem(BaseModel):
 
 
 class Situation(BaseModel):
-    service: Literal["anmeldung"] = "anmeldung"
+    service: Literal["anmeldung", "bank_account", "other"] = "anmeldung"
     from_city: str | None = None
+    from_country: str | None = None
     to_city: str | None = None
     move_in_date: str | None = None
     people: int = 1
@@ -40,7 +41,7 @@ class AskResponse(BaseModel):
     situation: Situation
     answer: str = Field(description="Short plain-language summary shown above the checklist")
     checklist: list[ChecklistItem]
-    form_id: str
+    form_id: str | None = None
     mode: dict[str, str] = Field(description='per integration: "live" or "stub (...)"')
 
 

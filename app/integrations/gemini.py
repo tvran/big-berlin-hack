@@ -65,8 +65,9 @@ def understand(message: str) -> Situation:
         schema = {
             "type": "OBJECT",
             "properties": {
-                "service": {"type": "STRING", "enum": ["anmeldung"]},
+                "service": {"type": "STRING", "enum": ["anmeldung", "bank_account", "other"]},
                 "from_city": {"type": "STRING", "nullable": True},
+                "from_country": {"type": "STRING", "nullable": True},
                 "to_city": {"type": "STRING", "nullable": True},
                 "move_in_date": {"type": "STRING", "nullable": True, "description": "ISO date YYYY-MM-DD"},
                 "people": {"type": "INTEGER"},
@@ -82,6 +83,8 @@ def understand(message: str) -> Situation:
             },
             "systemInstruction": {
                 "parts": [{"text": "Extract the situation details from the user's message. "
+                                   "If they are asking about opening a bank account, set service to 'bank_account'. "
+                                   "If the service is not Anmeldung and not a bank account, set it to 'other'. "
                                    "Set to_city to Berlin if not specified but they are registering in Berlin. "
                                    "Extract the move_in_date if present. Determine the user's language. "
                                    "If people is not specified, default to 1."}]
@@ -95,7 +98,15 @@ def understand(message: str) -> Situation:
             pass                      # Gemini unavailable: the regex parser below keeps the demo working
 
     m = re.search(rf"from {_CITY} to {_CITY}", message)
-    return Situation(from_city=m.group(1) if m else None, to_city=m.group(2) if m else "Berlin")
+    
+    service = "anmeldung"
+    msg_low = message.lower()
+    if "bank account" in msg_low or "konto" in msg_low:
+        service = "bank_account"
+    elif "register" not in msg_low and "anmeldung" not in msg_low and "moved" not in msg_low:
+        service = "other"
+        
+    return Situation(service=service, from_city=m.group(1) if m else None, to_city=m.group(2) if m else "Berlin")
 
 
 def _cite(pages: list[Page], marker: str) -> Source | None:
@@ -161,7 +172,8 @@ def write_checklist(situation: Situation, pages: list[Page]) -> tuple[str, list[
         user_prompt = (
             f"User situation:\n"
             f"Service: {situation.service}\n"
-            f"From: {situation.from_city}\n"
+            f"From City: {situation.from_city}\n"
+            f"From Country: {situation.from_country}\n"
             f"To: {situation.to_city}\n"
             f"People: {situation.people}\n"
             f"Language: {situation.language}\n\n"
@@ -212,6 +224,33 @@ def write_checklist(situation: Situation, pages: list[Page]) -> tuple[str, list[
             
             return data.get("summary", ""), checklist
 
+    if situation.service == "bank_account":
+        reg = _cite(pages, "/dienstleistung/120686")
+        konto = _cite(pages, "basiskonto") or _cite(pages, "bafin.de") or _cite(pages, "verbraucherzentrale")
+        items = [
+            ChecklistItem(id="register_first", title="Register your address first (Anmeldung)",
+                          detail="Banks require a registration certificate (Meldebescheinigung).",
+                          due_label="before opening the account", sources=[s for s in (reg,) if s]),
+            ChecklistItem(id="open_account", title="Open a basic bank account (Basiskonto)",
+                          detail="Every consumer in the EU has the right to a basic account.",
+                          due_label="now", sources=[s for s in (konto,) if s])
+        ]
+        from_loc = situation.from_country or situation.from_city
+        origin = f" from {from_loc}" if from_loc else ""
+        summary = (f"You moved{origin} to {situation.to_city or 'Berlin'}. You need to register your address "
+                   "first to open a bank account. Here is what to do.")
+        return summary, items
+    elif situation.service == "other":
+        summary = "You asked about something we don't fully support yet. Here is some general information."
+        src = pages[0] if pages else None
+        items = []
+        if src:
+            items.append(ChecklistItem(
+                id="info", title="General Information", detail="See the official page.",
+                due_label="as needed", sources=[Source(title=src.title, url=src.url, as_of=src.as_of)]
+            ))
+        return summary, items
+
     reg = _cite(pages, "/dienstleistung/120686")
     law = _cite(pages, "/bmg/__17")
     appt = _cite(pages, "/terminvereinbarung")
@@ -229,7 +268,8 @@ def write_checklist(situation: Situation, pages: list[Page]) -> tuple[str, list[
                       detail="Every person moving in must be registered.", due_label="on the day",
                       sources=[s for s in (reg,) if s]),
     ]
-    origin = f" from {situation.from_city}" if situation.from_city else ""
+    from_loc = situation.from_country or situation.from_city
+    origin = f" from {from_loc}" if from_loc else ""
     summary = (f"You moved{origin} to {situation.to_city or 'Berlin'}. You must register your new address "
                "within 14 days. Here is what to do, with the official source for each step.")
     return summary, items
@@ -263,7 +303,8 @@ def answer_followup(situation: Situation, message: str, pages: list[Page]) -> tu
         user_prompt = (
             f"User situation:\n"
             f"Service: {situation.service}\n"
-            f"From: {situation.from_city}\n"
+            f"From City: {situation.from_city}\n"
+            f"From Country: {situation.from_country}\n"
             f"To: {situation.to_city}\n"
             f"People: {situation.people}\n"
             f"Language: {situation.language}\n\n"

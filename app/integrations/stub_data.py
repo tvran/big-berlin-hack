@@ -27,4 +27,13 @@ OFFICIAL_PAGES = [
             "Meldebehörde anzumelden."
         ),
     },
+    {
+        "title": "Basiskonto - BaFin",
+        "url": "https://www.bafin.de/DE/Verbraucher/Bank/Produkte/Basiskonto/basiskonto_node.html",
+        "content": (
+            "Jeder Verbraucher, der sich rechtmäßig in der EU aufhält, hat das Recht auf ein Basiskonto. "
+            "Hierfür wird in der Regel ein amtlicher Ausweis benötigt. Oftmals verlangen Banken zusätzlich "
+            "die Meldebescheinigung vom Bürgeramt."
+        ),
+    },
 ]
