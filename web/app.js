@@ -181,6 +181,7 @@ if ($("ask-form")) {
       const r = await api("/api/ask", { method: "POST", body: JSON.stringify(body) });
       $("step-loading").classList.add("hidden");
       state.caseId = r.case_id; state.formId = r.form_id;
+      if ($("case-page-link")) $("case-page-link").href = `case.html?id=${state.caseId}`;
       // Carry what the user already told us into the form so they don't type it twice.
       const sit = r.situation || {};
       state.formValues = state.formValues || {};
@@ -230,6 +231,7 @@ if ($("ask-form")) {
     const r = await api("/api/verify/check", { method: "POST", body: JSON.stringify({ request_id: state.requestId, code: $("code").value }) });
     if (!r.verified) { $("secure-status").textContent = "Wrong code."; return; }
     state.token = r.token;
+    sessionStorage.setItem("caseToken", r.token);
     const form = $("secure-form");
     form.replaceChildren(...state.schema.fields.filter((f) => f.sensitive).map((f) => {
       const label = el("label", {}, `${f.label} (${f.label_de})`);
@@ -256,6 +258,21 @@ if ($("case-app")) {
 
   protectPdfLink("case-pdf-link");
 
+  const savedToken = sessionStorage.getItem("caseToken");
+  if (savedToken && state.caseId) {
+    state.token = savedToken;
+    $("case-secure-status").textContent = "Unlocked.";
+    show("case-content");
+    $("case-lock").classList.add("hidden");
+    loadCaseDetails().catch(e => {
+      sessionStorage.removeItem("caseToken");
+      state.token = null;
+      $("case-content").classList.add("hidden");
+      $("case-lock").classList.remove("hidden");
+      $("case-secure-status").textContent = "Session expired, please unlock again.";
+    });
+  }
+
   $("case-verify-start").addEventListener("submit", guarded(async (ev) => {
     if (!state.caseId) throw new Error("No case ID");
     const r = await api("/api/verify/start", { method: "POST", body: JSON.stringify({ case_id: state.caseId, phone: $("case-phone").value }) });
@@ -268,6 +285,7 @@ if ($("case-app")) {
     const r = await api("/api/verify/check", { method: "POST", body: JSON.stringify({ request_id: state.requestId, code: $("case-code").value }) });
     if (!r.verified) { $("case-secure-status").textContent = "Wrong code."; return; }
     state.token = r.token;
+    sessionStorage.setItem("caseToken", r.token);
     $("case-secure-status").textContent = "Unlocked.";
     show("case-content");
     $("case-lock").classList.add("hidden");

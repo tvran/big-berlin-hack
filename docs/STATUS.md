@@ -1,4 +1,5 @@
 # Status
+- (now) #119 Secure case page is now reachable from the main flow after /api/ask, and the verification token is reused via sessionStorage so the user does not need a second SMS code on stage.
 - (now) #104 Structured error log for 5xx and exceptions (with X-Request-ID and fallback warnings) is implemented for QA.
 
 One line per merged PR: what now works end to end. Newest on top.
