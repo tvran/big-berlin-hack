@@ -96,6 +96,9 @@ def determine_form_id(city: str, service: str, topic: str | None = None, message
     if service_lower in FORM_FILES:
         return service_lower
 
+    if service_lower == "kindergeld":
+        return "kg1"
+
     if service_lower == "other":
         text = f"{topic or ''} {message}".lower()
         if "kindergeld" in text or "kg1" in text:
