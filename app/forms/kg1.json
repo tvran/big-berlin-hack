@@ -1,0 +1,40 @@
+{
+ "form_id": "kg1",
+ "title": "Kindergeld (KG 1)",
+ "title_de": "Antrag auf Kindergeld (KG 1)",
+ "source_url": "https://www.arbeitsagentur.de/familie-und-kinder/kindergeld-beantragen",
+ "as_of": "2026-11-28",
+ "note": "Demo form for Kindergeld",
+ "fields": [
+  {
+   "key": "family_name",
+   "label": "Family name",
+   "label_de": "Familienname",
+   "section": "applicant",
+   "type": "text",
+   "required": true,
+   "sensitive": false,
+   "signature": false
+  },
+  {
+   "key": "tax_id",
+   "label": "Tax ID",
+   "label_de": "Steuer-Identifikationsnummer",
+   "section": "applicant",
+   "type": "text",
+   "required": true,
+   "sensitive": true,
+   "signature": false
+  },
+  {
+   "key": "signature",
+   "label": "Signature",
+   "label_de": "Unterschrift",
+   "section": "signature",
+   "type": "text",
+   "required": true,
+   "sensitive": false,
+   "signature": true
+  }
+ ]
+}

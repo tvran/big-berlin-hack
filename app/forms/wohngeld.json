@@ -1,0 +1,40 @@
+{
+ "form_id": "wohngeld",
+ "title": "Wohngeld",
+ "title_de": "Antrag auf Wohngeld",
+ "source_url": "https://service.berlin.de/dienstleistung/120656/",
+ "as_of": "2026-11-28",
+ "note": "Demo form for Wohngeld",
+ "fields": [
+  {
+   "key": "family_name",
+   "label": "Family name",
+   "label_de": "Familienname",
+   "section": "applicant",
+   "type": "text",
+   "required": true,
+   "sensitive": false,
+   "signature": false
+  },
+  {
+   "key": "bank_details",
+   "label": "Bank Details (IBAN)",
+   "label_de": "Bankverbindung (IBAN)",
+   "section": "payment",
+   "type": "text",
+   "required": true,
+   "sensitive": true,
+   "signature": false
+  },
+  {
+   "key": "signature",
+   "label": "Signature",
+   "label_de": "Unterschrift",
+   "section": "signature",
+   "type": "text",
+   "required": true,
+   "sensitive": false,
+   "signature": true
+  }
+ ]
+}

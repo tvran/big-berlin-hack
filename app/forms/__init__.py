@@ -7,7 +7,12 @@ from pathlib import Path
 from app.models import FormSchema
 
 FORMS_DIR = Path(__file__).parent
-FORM_FILES = {"berlin-anmeldung": "berlin_anmeldung.json"}
+FORM_FILES = {
+    "berlin-anmeldung": "berlin_anmeldung.json",
+    "kg1": "kg1.json",
+    "wohngeld": "wohngeld.json",
+    "not-supported": "not-supported.json"
+}
 
 
 @cache

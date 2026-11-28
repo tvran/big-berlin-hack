@@ -4,7 +4,9 @@ Deadlines are computed here in code (never by the LLM) from the move-in date."""
 import re
 from datetime import date, timedelta
 
+from app.forms import FORM_FILES
 from app.integrations import clickhouse, gemini, tavily
+from app.integrations.data_loader import get_city_documents
 from app.models import AskRequest, AskResponse, ChecklistItem, FollowUpResponse, Situation
 
 REGISTRATION_DAYS = 14  # BMG § 17 (1)
@@ -41,6 +43,8 @@ def city_name(city: str) -> str:
     """German spelling for search queries (Munich -> München)."""
     k = city_key(city)
     return k.title() if k in CITY_DOMAINS else (city or "Berlin")
+
+
 SERVICE_QUERIES = {"bank_account": "Bankkonto eröffnen als Neuzuwanderer Basiskonto Voraussetzungen Unterlagen"}
 FORM_ID = "berlin-anmeldung"
 
@@ -63,15 +67,16 @@ def dedupe_sources(items: list[ChecklistItem]) -> list[ChecklistItem]:
 
 
 def apply_deadlines(items: list[ChecklistItem], situation: Situation, today: date) -> list[ChecklistItem]:
-    try:
-        moved = date.fromisoformat(situation.move_in_date) if situation.move_in_date else today
-    except ValueError:
-        moved = today
-    deadline = moved + timedelta(days=REGISTRATION_DAYS)
-    for item in items:
-        if item.id == "register":
-            item.due = deadline.isoformat()
-            item.due_label = f"by {deadline.day} {deadline:%b}"
+    if situation.service == "anmeldung":
+        try:
+            moved = date.fromisoformat(situation.move_in_date) if situation.move_in_date else today
+        except ValueError:
+            moved = today
+        deadline = moved + timedelta(days=REGISTRATION_DAYS)
+        for item in items:
+            if item.id == "register":
+                item.due = deadline.isoformat()
+                item.due_label = f"by {deadline.day} {deadline:%b}"
     
     return items
 
@@ -80,32 +85,50 @@ def integration_modes() -> dict[str, str]:
     return {"gemini": gemini.mode(), "tavily": tavily.mode(), "clickhouse": clickhouse.mode()}
 
 
+def determine_form_id(city: str, service: str) -> str:
+    city_lower = city.lower()
+    service_lower = service.lower()
+    
+    form_id_candidate = f"{city_lower}-{service_lower}"
+    if form_id_candidate in FORM_FILES:
+        return form_id_candidate
+        
+    if service_lower in FORM_FILES:
+        return service_lower
+        
+    return "not-supported"
+
+
 def ask(req: AskRequest, today: date | None = None) -> AskResponse:
     today = today or date.today()
     situation = gemini.understand(req.message)
     if req.move_in_date:
         situation.move_in_date = req.move_in_date
     city = situation.to_city or "Berlin"
-    domains = city_domains(city)
-    registration = tavily.search_official(ANMELDUNG_QUERY.format(city=city_name(city)), domains=domains)
-    if situation.service == "anmeldung":
-        pages = registration
-    else:  # answer the real question; keep registration pages as the usual prerequisite
-        query = SERVICE_QUERIES.get(situation.service) or f"{situation.topic or req.message} {city_name(city)}"
-        topic_pages = tavily.search_official(f"{query} {city_name(city)}", domains=domains)
-        seen, pages = set(), []
-        for p in topic_pages + registration[:2]:
-            if p.url not in seen:
-                seen.add(p.url)
-                pages.append(p)
+    
+    form_id = determine_form_id(city, situation.service)
+    
+    pages = get_city_documents(city, situation.service)
+    if not pages:
+        domains = city_domains(city)
+        if situation.service == "anmeldung":
+            query = ANMELDUNG_QUERY.format(city=city_name(city))
+        else:
+            query = f"{situation.service} {city_name(city)} Unterlagen Frist"
+        pages = tavily.search_official(query, domains=domains)
+
     summary, items = gemini.write_checklist(situation, pages, question=req.message)
+    
+    if form_id == "not-supported" and situation.service == "anmeldung" and city.lower() != "berlin":
+        summary += f"\n\nNote: Only the Berlin form is supported yet. Please follow the sourced steps for {city}."
+        
     items = [i for i in items if i.sources]  # no source, no claim
     items = dedupe_sources(items)
     items = apply_deadlines(items, situation, today)
     case_id = clickhouse.create_case({"situation": situation.model_dump(),
-                                      "checklist": [i.model_dump() for i in items], "form_id": FORM_ID})
+                                      "checklist": [i.model_dump() for i in items], "form_id": form_id})
     return AskResponse(case_id=case_id, situation=situation, answer=summary, checklist=items,
-                       form_id=FORM_ID, mode=integration_modes())
+                       form_id=form_id, mode=integration_modes())
 
 
 def handle_followup(case: dict, message: str) -> FollowUpResponse:
