@@ -56,6 +56,32 @@ def test_ask_returns_sourced_checklist_with_deadline(client):
     assert register["due"] == "2026-12-04"  # 20 Nov + 14 days
 
 
+def test_ask_clarifies_destination_before_search(client, monkeypatch):
+    from app import agent
+
+    def unexpected_search(*args, **kwargs):
+        raise AssertionError("Intake must not search before the destination is known")
+
+    monkeypatch.setattr(agent.tavily, "search_official", unexpected_search)
+    response = client.post("/api/ask", json={"message": "How do I register my address?", "clarify": True})
+    assert response.status_code == 200
+    result = response.json()
+    assert result["clarification"] == "destination_city"
+    assert result["case_id"] == ""
+    assert result["checklist"] == []
+
+
+def test_ask_uses_clarified_destination(client):
+    response = client.post("/api/ask", json={
+        "message": "How do I register my address?", "clarify": True, "destination_city": "Berlin",
+    })
+    assert response.status_code == 200
+    result = response.json()
+    assert result["clarification"] is None
+    assert result["situation"]["to_city"] == "Berlin"
+    assert result["case_id"]
+
+
 def test_deadline_defaults_to_today():
     resp = agent.ask(AskRequest(message="I moved to Berlin"), today=date(2026, 11, 28))
     register = next(i for i in resp.checklist if i.id == "register")

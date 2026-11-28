@@ -36,6 +36,14 @@
             <button type="submit" id="ask-btn" class="bc-pill" disabled>Ask</button>
           </div>
         </form>
+        <form class="bc-chat hidden" id="clarify-form" aria-labelledby="clarify-question">
+          <label for="clarify-city" id="clarify-question">Which city did you move to?</label>
+          <div class="bc-chat-form">
+            <input type="text" id="clarify-city" class="bc-chat-input" maxlength="100" autocomplete="address-level2" required>
+            <button type="submit" class="bc-pill">Continue</button>
+          </div>
+          <button type="button" class="bc-link" id="clarify-edit">Edit original request</button>
+        </form>
         <p class="bc-note" id="ask-note" hidden></p>
         <p class="bc-footnote">We draft it. You review, sign and submit — nothing is ever sent for you.</p>
       </div>
@@ -206,14 +214,11 @@
       <div class="bc-chat-widget" id="pane-chat-widget">
         <div class="bc-chat-header">
           <img src="logo.svg" alt="" width="28" height="28" class="bc-chat-logo">
-          <div class="bc-chat-bubble">Any questions on this part? feel free to ask below</div>
+          <div class="bc-chat-bubble">Ask a follow-up about this case</div>
         </div>
-        <div class="bc-chat-history" id="pane-chat-history">
-          <div class="bc-chat-msg user">What if I miss the deadline?</div>
-          <div class="bc-chat-msg ai">You might face a fine of up to €1,000, but in practice, you usually just need to book the earliest possible appointment.</div>
-        </div>
+        <div class="bc-chat-history" id="pane-chat-history" role="log" aria-label="Follow-up conversation"></div>
         <form class="bc-chat-form" id="pane-chat-form">
-          <input type="text" id="pane-chat-input" class="bc-chat-input" placeholder="Ask a question..." autocomplete="off" required>
+          <input type="text" id="pane-chat-input" class="bc-chat-input" aria-label="Follow-up question" placeholder="Ask a question..." autocomplete="off" maxlength="1000" required>
           <button type="submit" id="pane-chat-btn" class="bc-pill">Ask</button>
         </form>
       </div>

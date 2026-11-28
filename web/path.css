@@ -90,8 +90,8 @@ a { color: var(--ink); }
 .bc-graph-title div { font-size: 12px; margin-top: 6px; }
 .bc-graph-hint { position: absolute; right: 40px; top: 40px; font-size: 12px; }
 #edges { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-#edges path { fill: none; stroke-width: 1.5; stroke-linecap: round; stroke: var(--up-edge); stroke-dasharray: 4 5; }
-#edges path.done { stroke: var(--ink); stroke-dasharray: none; }
+#edges path[data-a] { fill: none; stroke-width: 1.5; stroke-linecap: round; stroke: var(--up-edge); stroke-dasharray: 4 5; }
+#edges path[data-a].done { stroke: var(--ink); stroke-dasharray: none; }
 .bc-halo, .bc-ring { position: absolute; left: 0; top: 0; pointer-events: none; }
 .bc-halo div { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--ink); animation: bcPulse 2.2s ease-out infinite; }
 @keyframes bcPulse { 0% { transform: scale(1); opacity: .55; } 100% { transform: scale(1.9); opacity: 0; } }
@@ -271,9 +271,9 @@ a { color: var(--ink); }
   .bc-stage { overflow-y: auto; }
   .bc-stage.is-open { overflow: hidden; }
   .bc-continue { position: fixed; bottom: 20px; max-width: calc(100% - 32px); }
-  .bc-title { -webkit-line-clamp: 1; }
+  .bc-title { -webkit-line-clamp: 3; }
   .bc-cta { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-  .bc-nlabel { max-width: 120px; }
+  .bc-nlabel { max-width: 144px; overflow-wrap: anywhere; }
   .bc-continue { max-width: calc(100% - 32px); }
   .bc-pane-head, .bc-pane-body, .bc-pane-foot { padding-left: 16px; padding-right: 16px; }
   .bc-pane-title { font-size: 26px; }
@@ -285,7 +285,10 @@ a { color: var(--ink); }
 }
 
 /* language picker */
-.bc-lang{font:inherit;font-size:13px;padding:4px 8px;border:1px solid currentColor;border-radius:999px;background:transparent;color:inherit;cursor:pointer;max-width:9.5em}
+.bc-lang { font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--rule-3); border-radius: 4px; background: var(--surface); color: inherit; cursor: pointer; max-width: 9.5em; }
+.bc-lang:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+#clarify-form .bc-chat-form { margin: 12px 0; }
+#clarify-city { min-width: 0; }
 [dir="rtl"] .bc-chat, [dir="rtl"] .bc-pane-body, [dir="rtl"] .bc-text { text-align: right; }
 /* Follow-up Chat Widget */
 .bc-chat-widget {

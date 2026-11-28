@@ -73,6 +73,9 @@ Response:
   "mode": { "gemini": "live", "tavily": "live", "clickhouse": "live" } }
 ```
 Rules:
+- The web app opts into intake with `clarify: true`. If address registration needs a destination,
+  the response has `clarification: "destination_city"`, an empty checklist and no case ID. No
+  research runs for that turn. Resend the original message with `destination_city` to continue.
 - An item without a source is dropped.
 - `due` for `register` is move-in + 14 days. Without a move-in date, it counts from today.
 - Response codes: 503 if a key is missing and stubs are off; 422 if the body is invalid;

@@ -38,6 +38,8 @@ class AskRequest(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
     move_in_date: str | None = Field(None, description="optional ISO date if the UI already knows it")
     language: str | None = Field(None, max_length=5, description="UI-picked answer language; None = detect")
+    clarify: bool = False
+    destination_city: str | None = Field(None, min_length=1, max_length=100)
 
 
 class SearchTransparency(BaseModel):
@@ -53,6 +55,7 @@ class AskResponse(BaseModel):
     form_id: str | None = None
     mode: dict[str, str] = Field(description='per integration: "live" or "stub (...)"')
     search_transparency: list[SearchTransparency] | None = None
+    clarification: Literal["destination_city"] | None = None
 
 
 class FollowUpRequest(BaseModel):
