@@ -1,5 +1,5 @@
 from datetime import date
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from app.agent import apply_deadlines, ask, dedupe_sources, determine_form_id
 from app.models import AskRequest, ChecklistItem, Situation, Source
@@ -139,20 +139,23 @@ def test_ask_munich_anmeldung(mock_get_city_documents, mock_clickhouse, mock_gem
 @patch("app.agent.clickhouse")
 @patch("app.agent.get_city_documents")
 def test_ask_uses_local_data_when_available(mock_get_city_documents, mock_clickhouse, mock_gemini, mock_tavily):
-    mock_gemini.understand.return_value = Situation(service="kg1", to_city="Berlin")
-    mock_get_city_documents.return_value = ["mock_page"]
-    mock_gemini.write_checklist.return_value = ("Kindergeld checklist...", [])
+    mock_page = Mock(url="http://mock-bank.com")
+    mock_reg_page = Mock(url="http://mock-reg.com")
+    
+    mock_gemini.understand.return_value = Situation(service="bank_account", to_city="Berlin")
+    mock_get_city_documents.side_effect = lambda city, srv: [mock_page] if srv == "bank_account" else [mock_reg_page]
+    mock_gemini.write_checklist.return_value = ("Bank account checklist...", [])
     mock_clickhouse.create_case.return_value = "case789"
     mock_gemini.mode.return_value = "stub"
     mock_tavily.mode.return_value = "stub"
     mock_clickhouse.mode.return_value = "stub"
     
-    req = AskRequest(message="I need Kindergeld")
+    req = AskRequest(message="I need a bank account")
     resp = ask(req, date(2026, 11, 28))
     
     mock_tavily.search_official.assert_not_called()
-    assert resp.form_id == "kg1"
+    assert resp.form_id == "not-supported"
     mock_gemini.write_checklist.assert_called_with(
-        mock_gemini.understand.return_value, ["mock_page"], question="I need Kindergeld"
+        mock_gemini.understand.return_value, [mock_page, mock_reg_page], question="I need a bank account"
     )
 

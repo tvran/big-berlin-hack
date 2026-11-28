@@ -111,11 +111,29 @@ def ask(req: AskRequest, today: date | None = None) -> AskResponse:
     pages = get_city_documents(city, situation.service)
     if not pages:
         domains = city_domains(city)
+        registration = tavily.search_official(ANMELDUNG_QUERY.format(city=city_name(city)), domains=domains)
         if situation.service == "anmeldung":
-            query = ANMELDUNG_QUERY.format(city=city_name(city))
+            pages = registration
         else:
-            query = f"{situation.service} {city_name(city)} Unterlagen Frist"
-        pages = tavily.search_official(query, domains=domains)
+            query = SERVICE_QUERIES.get(situation.service) or f"{situation.service} {city_name(city)} Unterlagen Frist"
+            topic_pages = tavily.search_official(query, domains=domains)
+            seen, pages = set(), []
+            for p in topic_pages + registration[:2]:
+                if p.url not in seen:
+                    seen.add(p.url)
+                    pages.append(p)
+    elif situation.service != "anmeldung":
+        # If we got local docs for non-anmeldung, also append local anmeldung docs as prerequisite
+        reg_pages = get_city_documents(city, "anmeldung")
+        if not reg_pages:
+            domains = city_domains(city)
+            reg_pages = tavily.search_official(ANMELDUNG_QUERY.format(city=city_name(city)), domains=domains)
+        seen, combined = set(), []
+        for p in pages + reg_pages[:2]:
+            if p.url not in seen:
+                seen.add(p.url)
+                combined.append(p)
+        pages = combined
 
     summary, items = gemini.write_checklist(situation, pages, question=req.message)
     
