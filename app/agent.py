@@ -85,7 +85,7 @@ def integration_modes() -> dict[str, str]:
     return {"gemini": gemini.mode(), "tavily": tavily.mode(), "clickhouse": clickhouse.mode()}
 
 
-def determine_form_id(city: str, service: str) -> str:
+def determine_form_id(city: str, service: str, topic: str | None = None, message: str = "") -> str:
     city_lower = city.lower()
     service_lower = service.lower()
     
@@ -95,6 +95,13 @@ def determine_form_id(city: str, service: str) -> str:
         
     if service_lower in FORM_FILES:
         return service_lower
+
+    if service_lower == "other":
+        text = f"{topic or ''} {message}".lower()
+        if "kindergeld" in text or "kg1" in text:
+            return "kg1"
+        if "wohngeld" in text:
+            return "wohngeld"
         
     return "not-supported"
 
@@ -106,7 +113,7 @@ def ask(req: AskRequest, today: date | None = None) -> AskResponse:
         situation.move_in_date = req.move_in_date
     city = situation.to_city or "Berlin"
     
-    form_id = determine_form_id(city, situation.service)
+    form_id = determine_form_id(city, situation.service, situation.topic, req.message)
     
     pages = get_city_documents(city, situation.service)
     if not pages:
@@ -115,7 +122,8 @@ def ask(req: AskRequest, today: date | None = None) -> AskResponse:
         if situation.service == "anmeldung":
             pages = registration
         else:
-            query = SERVICE_QUERIES.get(situation.service) or f"{situation.service} {city_name(city)} Unterlagen Frist"
+            topic = situation.topic or req.message
+            query = SERVICE_QUERIES.get(situation.service) or f"{topic} {city_name(city)} Unterlagen Frist"
             topic_pages = tavily.search_official(query, domains=domains)
             seen, pages = set(), []
             for p in topic_pages + registration[:2]:
